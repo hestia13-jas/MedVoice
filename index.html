@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Bumble Bee’s Cuisine POS</title>
+<style>
+/* --- POS Styles --- */
+body { margin:0; font-family:Arial,sans-serif; background:#f0f2f5; }
+.pos { display:grid; grid-template-columns:35% 65%; height:100vh; overflow:hidden; }
+.order-panel { background:#fff; padding:15px; display:flex; flex-direction:column; border-right:2px solid #ccc; overflow:hidden; }
+.order-panel h2 { text-align:center; margin:0 0 10px 0; }
+.order-info { margin-bottom:10px; font-weight:bold; }
+.order-list { flex:1; overflow-y:auto; margin-bottom:10px; border:1px solid #ddd; border-radius:6px; padding:5px; }
+.order-item { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:14px; padding:4px; border-radius:4px; cursor:pointer; }
+.order-item.selected { background:#ffe4a1; }
+.total { font-size:18px; font-weight:bold; margin-bottom:10px; }
+.btn { padding:12px; margin-top:6px; border:none; border-radius:6px; font-size:14px; cursor:pointer; }
+.btn-yellow { background:#ffb000; color:#fff;}
+.btn-green { background:#28a745; color:#fff; }
+.btn:hover { opacity:0.9; }
+.menu-side { padding:15px; overflow-y:auto; position:relative; }
+.header { background:#ffb000; text-align:center; padding:15px; font-size:24px; font-weight:bold; border-radius:8px; margin-bottom:10px; color:#fff; }
+.categories { display:flex; gap:8px; margin:10px 0; flex-wrap:wrap; }
+.categories button { background:#333; color:#fff; border:none; padding:8px 12px; border-radius:6px; cursor:pointer; }
+.categories button:hover { background:#555; }
+.menu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; }
+.menu-card { background:#fff; border-radius:10px; padding:12px; text-align:center; cursor:pointer; box-shadow:0 3px 6px rgba(0,0,0,0.12); transition: transform 0.1s; }
+.menu-card:hover { transform:translateY(-2px); }
+.menu-card:active { background:#ffe4a1; }
+.hidden { display:none; }
+.quantity-panel-right { position:sticky; top:10px; margin-bottom:10px; text-align:center; }
+.quantity-panel-right p { margin:5px 0; font-weight:bold; }
+.quantity-panel-right button { width:70px; height:50px; font-size:18px; border-radius:6px; border:none; cursor:pointer; background:#28a745; color:white; margin:3px; transition:transform 0.1s; }
+.quantity-panel-right button:hover { transform:scale(1.1); }
+.void-btn { background:#dc3545; color:#fff; padding:12px; width:100%; border:none; border-radius:6px; cursor:pointer; font-size:16px; margin-top:10px; }
+.void-btn:hover { opacity:0.9; }
+
+/* --- Modal Styles --- */
+.modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); justify-content:center; align-items:center; z-index:100; }
+.modal-content { background:#fff; padding:20px; border-radius:10px; width:400px; max-width:90%; position:relative; }
+.modal h2 { text-align:center; margin-top:0; }
+.modal ul { list-style:none; padding:0; margin:0; }
+.modal li { margin-bottom:6px; }
+.modal .total { font-weight:bold; font-size:18px; margin-top:10px; }
+.modal .numpad { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:10px; }
+.modal .numpad button { padding:20px; font-size:18px; border:none; border-radius:6px; background:#28a745; color:#fff; cursor:pointer; }
+.modal .numpad button:hover { opacity:0.9; }
+.modal input { width:100%; font-size:20px; padding:10px; margin-top:10px; text-align:right; }
+.modal .change { font-size:20px; margin-top:10px; font-weight:bold; }
+.modal .close, .modal .cancel { position:absolute; top:10px; background:#dc3545; color:#fff; border:none; border-radius:6px; padding:5px 10px; cursor:pointer; }
+.modal .close { right:10px; }
+.modal .cancel { left:10px; }
+.modal .close:hover, .modal .cancel:hover { opacity:0.9; }
+.discount-btn { background:#ffc107; color:#000; margin-top:10px; width:100%; padding:10px; border-radius:6px; border:none; cursor:pointer; }
+.discount-btn:hover { opacity:0.9; }
+.discount-options { display:none; margin-top:10px; }
+.discount-options button { background:#17a2b8; color:#fff; border:none; padding:8px 12px; border-radius:6px; margin-right:5px; cursor:pointer; }
+.discount-options button:hover { opacity:0.9; }
+</style>
+</head>
+<body>
+
+<div class="pos">
+
+<!-- LEFT PANEL -->
+<div class="order-panel">
+    <h2>ORDER</h2>
+    <div class="order-info">DINE/TAKE: <span id="orderTypeDisplay">None</span></div>
+    <div id="orderList" class="order-list"></div>
+    <div class="total">TOTAL: ₱<span id="total">0.00</span></div>
+
+    <button class="btn btn-yellow" onclick="setType('Dine In')">DINE IN</button>
+    <button class="btn btn-yellow" onclick="setType('Take Out')">TAKE OUT</button>
+    <button class="btn btn-green" onclick="openCheckout()">CHECKOUT</button>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="menu-side">
+    <div class="header">BUMBLE BEE’S CUISINE</div>
+
+    <!-- Categories -->
+    <div class="categories">
+        <button onclick="showMenu('rice')">Rice Meals</button>
+        <button onclick="showMenu('short')">Short Orders</button>
+        <button onclick="showMenu('wings')">Chicken Wings</button>
+        <button onclick="showMenu('sandwich')">Sandwiches</button>
+        <button onclick="showMenu('special')">Special Meals</button>
+        <button onclick="showMenu('rice2')">Special Rice</button>
+        <button onclick="showMenu('favorites')">All-Time Favorites</button>
+    </div>
+
+    <!-- QUANTITY PANEL -->
+    <div class="quantity-panel-right">
+        <p>Quantity</p>
+        <input id="quantityInput" type="text" value="" style="width:70px; text-align:center; margin-bottom:5px; font-size:16px; padding:5px; border-radius:6px; border:1px solid #ccc;" readonly>
+<div>
+
+            <button onclick="appendDigit(0)">0</button>
+            <button onclick="appendDigit(1)">1</button>
+            <button onclick="appendDigit(2)">2</button>
+            <button onclick="appendDigit(3)">3</button>
+            <button onclick="appendDigit(4)">4</button>
+            <button onclick="appendDigit(5)">5</button>
+            <button onclick="appendDigit(6)">6</button>
+            <button onclick="appendDigit(7)">7</button>
+            <button onclick="appendDigit(8)">8</button>
+            <button onclick="appendDigit(9)">9</button>
+            <button onclick="clearQuantity()">C</button>
+        </div>
+    </div>
+
+    <!-- MENU ITEMS -->
+    <div id="rice" class="menu-grid"></div>
+    <div id="short" class="menu-grid hidden"></div>
+    <div id="wings" class="menu-grid hidden"></div>
+    <div id="sandwich" class="menu-grid hidden"></div>
+    <div id="special" class="menu-grid hidden"></div>
+    <div id="rice2" class="menu-grid hidden"></div>
+    <div id="favorites" class="menu-grid hidden"></div>
+
+    <button class="void-btn" onclick="voidItem()">VOID SELECTED ITEM</button>
+</div>
+
+</div>
+
+<!-- Checkout Modal -->
+<div class="modal" id="checkoutModal">
+    <div class="modal-content">
+        <button class="close" onclick="closeCheckout()">X</button>
+        <button class="cancel" onclick="closeCheckout()">Cancel</button>
+        <h2>Checkout</h2>
+        <div id="receipt"></div>
+        <div class="total">TOTAL: ₱<span id="totalAmount">0.00</span></div>
+        <button class="discount-btn" onclick="toggleDiscount()">Discount</button>
+        <div class="discount-options" id="discountOptions">
+            <button onclick="applyDiscount('PWD',0.2)">PWD</button>
+            <button onclick="applyDiscount('SENIOR',0.2)">SENIOR</button>
+            <button onclick="applyDiscount('CREW',0.2)">CREW</button>
+        </div>
+        <label>Enter Customer Payment:</label>
+        <input type="text" id="paymentInput" readonly>
+        <div class="numpad">
+            <button onclick="addNumber('1')">1</button>
+            <button onclick="addNumber('2')">2</button>
+            <button onclick="addNumber('3')">3</button>
+            <button onclick="addNumber('4')">4</button>
+            <button onclick="addNumber('5')">5</button>
+            <button onclick="addNumber('6')">6</button>
+            <button onclick="addNumber('7')">7</button>
+            <button onclick="addNumber('8')">8</button>
+            <button onclick="addNumber('9')">9</button>
+            <button onclick="addNumber('0')">0</button>
+            <button onclick="clearPayment()">C</button>
+            <button onclick="submitPayment()">OK</button>
+        </div>
+        <div class="change">Change: ₱<span id="change">0.00</span></div>
+    </div>
+</div>
+
+<script>
+// ---------------- POS Logic ----------------
+let order = {};
+let orderType = '';
+let selectedOrderItem = null;
+let discountRate = 0;
+let discountType = '';
+
+const orderList = document.getElementById('orderList');
+const quantityInput = document.getElementById('quantityInput');
+const checkoutModal = document.getElementById('checkoutModal');
+const receiptDiv = document.getElementById('receipt');
+const totalSpan = document.getElementById('totalAmount');
+const paymentInput = document.getElementById('paymentInput');
+const changeSpan = document.getElementById('change');
+const discountOptionsDiv = document.getElementById('discountOptions');
+
+
+// --- Menu Data ---
+const menuData = [
+  { category: 'rice', name: 'Tapsi Rice Meal', price: 90 },
+  { category: 'rice', name: 'Tapsi Rice Meal with Egg', price: 100 },
+  { category: 'rice', name: 'LiempSi Rice Meal', price: 90 },
+  { category: 'rice', name: 'LiempSi Rice Meal with Egg', price: 100 },
+  { category: 'rice', name: 'ChickSi Rice Meal', price: 80 },
+  { category: 'rice', name: 'ChickSi Rice Meal with Egg', price: 90 },
+  { category: 'rice', name: 'BangSi Rice Meal', price: 80 },
+  { category: 'rice', name: 'BangSi Rice Meal with Egg', price: 90 },
+  { category: 'rice', name: 'Tosi Rice Meal', price: 65 },
+  { category: 'rice', name: 'Tosi Rice Meal with Egg', price: 75 },
+  { category: 'rice', name: 'LongSi Rice Meal', price: 65 },
+  { category: 'rice', name: 'LongSi Rice Meal with Egg', price: 75 },
+  { category: 'rice', name: 'BacSi Rice Meal', price: 60 },
+  { category: 'rice', name: 'BacSi Rice Meal with Egg', price: 70 },
+  { category: 'rice', name: 'HotSi Rice Meal', price: 55 },
+  { category: 'rice', name: 'HotSi Rice Meal with Egg', price: 65 },
+  { category: 'rice', name: 'SpamSi Rice Meal', price: 55 },
+  { category: 'rice', name: 'SpamSi Rice Meal with Egg', price: 65 },
+
+  { category: 'short', name: 'Pancit Guisado', price: 90 },
+  { category: 'short', name: 'Pancit Canton', price: 90 },
+  { category: 'short', name: 'Pancit Mix', price: 90 },
+  { category: 'short', name: 'Lomi', price: 110 },
+  { category: 'short', name: 'Chopsuey', price: 115 },
+
+  { category: 'wings', name: '6-Piece Chicken Wings', price: 140 },
+  { category: 'wings', name: '8-Piece Chicken Wings', price: 180 },
+  { category: 'wings', name: '12-Piece Chicken Wings', price: 280 },
+
+  { category: 'sandwich', name: 'Clubhouse Sandwich', price: 130 },
+  { category: 'sandwich', name: 'Ham, Cheese & Egg Sandwich', price: 70 },
+  { category: 'sandwich', name: 'Ham & Cheese Sandwich', price: 60 },
+  { category: 'sandwich', name: 'Tuna, Cheese & Egg Sandwich', price: 70 },
+  { category: 'sandwich', name: 'Tuna & Cheese Sandwich', price: 60 },
+  { category: 'sandwich', name: 'Chicken & Cheese Sandwich', price: 70 },
+  { category: 'sandwich', name: 'Egg & Cheese Sandwich', price: 60 },
+  { category: 'sandwich', name: 'Spam & Cheese Sandwich', price: 70 },
+
+  { category: 'special', name: 'Pork Bulgogi Meal', price: 130 },
+  { category: 'special', name: 'Beef Bulgogi Meal', price: 140 },
+  { category: 'special', name: 'Pepper Beef Meal', price: 140 },
+  { category: 'special', name: 'Chicken Katsudon Meal', price: 130 },
+  { category: 'special', name: 'Pork Katsudon Meal', price: 150 },
+  { category: 'special', name: 'Chicken Tonkatsu Meal', price: 130 },
+  { category: 'special', name: 'Pork Tonkatsu Meal', price: 140 },
+  { category: 'special', name: 'Chicken Sweet & Sour Meal', price: 140 },
+  { category: 'special', name: 'Pork Sweet & Sour Meal', price: 150 },
+  { category: 'special', name: 'Chicken Teriyaki Meal', price: 140 },
+  { category: 'special', name: 'Pork Teriyaki Meal', price: 150 },
+
+  { category: 'rice2', name: 'Yang Chow Rice', price: 150 },
+  { category: 'rice2', name: 'Beef Yang Chow Rice', price: 150 },
+  { category: 'rice2', name: 'Pork Yang Chow Rice', price: 150 },
+  { category: 'rice2', name: 'Bagoong Rice', price: 150 },
+  { category: 'rice2', name: 'Hotdog & Egg Rice', price: 120 },
+  { category: 'rice2', name: 'Egg Rice', price: 100 },
+
+  { category: 'favorites', name: 'Buttered Shrimp', price: 300 },
+  { category: 'favorites', name: 'Pork Sisig', price: 160 },
+  { category: 'favorites', name: 'Chicken Sisig', price: 160 },
+  { category: 'favorites', name: 'Bangus Sisig', price: 160 },
+  { category: 'favorites', name: 'Chicken Bulaklak', price: 150 },
+  { category: 'favorites', name: 'Chicken Wings', price: 140 },
+  { category: 'favorites', name: 'Calamares', price: 200 },
+  { category: 'favorites', name: 'Lechon Kawali', price: 200 },
+  { category: 'favorites', name: 'Tokwa’t Baboy', price: 140 },
+  { category: 'favorites', name: 'Sizzling Tofu', price: 100 },
+  { category: 'favorites', name: 'Crispy Gizzard', price: 100 }
+];
+
+// --- Render Menu Items ---
+menuData.forEach(item => {
+  const div = document.createElement('div');
+  div.className = 'menu-card';
+  div.innerHTML = `${item.name}<br>₱${item.price}`;
+  div.onclick = () => addMenuItem(item.name, item.price);
+  document.getElementById(item.category).appendChild(div);
+});
+
+// --- Show Menu Category ---
+function showMenu(id){
+  document.querySelectorAll('.menu-grid').forEach(m => m.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+// --- Quantity Numpad ---
+function appendDigit(digit) {
+    // If empty, start with the digit; otherwise append
+    let current = quantityInput.value;
+    if (current.length < 3) { // limit to 3 digits max
+        current += digit.toString();
+        quantityInput.value = current;
+    }
+}
+
+// Clear quantity
+function clearQuantity() {
+    quantityInput.value = '';
+}
+
+// Get current quantity as number, default to 0 if blank
+function getQuantity() {
+    let q = parseInt(quantityInput.value);
+    if (isNaN(q) || q < 0) q = 0;
+    if (q > 999) q = 999;
+    return q;
+}
+
+// --- Orders ---
+function addMenuItem(name, price){
+    let qty = getQuantity();
+
+    // Default to 1 if input is blank or zero
+    if(qty === 0) qty = 1;
+
+    if(order[name]) order[name].qty += qty;
+    else order[name] = {qty: qty, price: price};
+
+    render();
+    clearQuantity();
+}
+
+function render(){
+    let total=0;
+    orderList.innerHTML='';
+    for(const key in order){
+        const item=order[key];
+        const sub=item.qty*item.price;
+        total+=sub;
+
+        const div=document.createElement('div');
+        div.className='order-item';
+        div.dataset.name=key;
+        div.innerHTML=`<span>${item.qty} x ${key}</span><span>₱${sub}</span>`;
+        div.onclick=()=>{
+            document.querySelectorAll('.order-item').forEach(el=>el.classList.remove('selected'));
+            div.classList.add('selected');
+            selectedOrderItem=key;
+        };
+        orderList.appendChild(div);
+    }
+    document.getElementById('total').textContent=total.toFixed(2);
+}
+
+function voidItem(){
+    if(selectedOrderItem){
+        delete order[selectedOrderItem];
+        selectedOrderItem=null;
+        render();
+    }else alert('Select an order item first to void.');
+}
+
+function setType(t){
+    orderType=t;
+    document.getElementById('orderTypeDisplay').textContent=t;
+}
+
+// --- Checkout Modal ---
+function openCheckout(){
+    if(Object.keys(order).length===0){ alert('Add items first'); return; }
+    checkoutModal.style.display='flex';
+    discountRate=0;
+    discountType='';
+    discountOptionsDiv.style.display='none';
+    paymentInput.value='';
+    changeSpan.textContent='0.00';
+    renderReceipt();
+}
+function closeCheckout(){
+    checkoutModal.style.display='none';
+}
+
+// --- Discount ---
+function toggleDiscount(){
+    discountOptionsDiv.style.display = discountOptionsDiv.style.display==='none' ? 'block':'none';
+}
+
+function applyDiscount(type, rate){
+    discountType = type;
+    discountRate = rate;
+    renderReceipt();
+}
+
+// --- Render Receipt ---
+function renderReceipt(){
+    let total=0;
+    let html=`<p>DINE/TAKE: ${orderType}</p><ul>`;
+    for(let i in order){
+        let sub=order[i].qty*order[i].price;
+        total+=sub;
+        html+=`<li>${order[i].qty} x ${i} = ₱${sub}</li>`;
+    }
+    html+='</ul>';
+    let discountedTotal = total*(1-discountRate);
+    if(discountRate>0){
+        html+=`<p>Discount (${discountType}) -${(discountRate*100).toFixed(0)}%</p>`;
+    }
+    receiptDiv.innerHTML=html;
+    totalSpan.textContent=discountedTotal.toFixed(2);
+    updateChange();
+}
+
+// --- Payment ---
+function addNumber(n){ paymentInput.value+=n; updateChange(); }
+function clearPayment(){ paymentInput.value=''; updateChange(); }
+function updateChange(){
+    let pay=parseFloat(paymentInput.value);
+    let total=parseFloat(totalSpan.textContent);
+    if(isNaN(pay)) pay=0;
+    changeSpan.textContent=(pay-total).toFixed(2);
+}
+
+function submitPayment(){
+    let pay=parseFloat(paymentInput.value);
+    let total=parseFloat(totalSpan.textContent);
+    if(isNaN(pay)){ alert('Enter payment'); return; }
+    if(pay<total){ alert('Payment must be equal or greater than total'); return; }
+    alert('Payment accepted!');
+    order={}; orderType=''; selectedOrderItem=null; discountRate=0; discountType='';
+    render();
+    closeCheckout();
+}
+</script>
+</body>
+</html>

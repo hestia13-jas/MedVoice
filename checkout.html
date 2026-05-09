@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Checkout - Bumble Bee’s Cuisine</title>
+<style>
+body { font-family:Arial,sans-serif; background:#f0f2f5; margin:0; padding:20px; }
+.container { max-width:500px; margin:0 auto; background:#fff; padding:20px; border-radius:10px; }
+h2 { text-align:center; margin-top:0; }
+ul { list-style:none; padding:0; }
+li { margin-bottom:6px; }
+.total { font-weight:bold; font-size:18px; margin-top:10px; }
+.numpad { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:10px; }
+.numpad button { padding:20px; font-size:18px; border:none; border-radius:6px; background:#28a745; color:#fff; cursor:pointer; }
+.numpad button:hover { opacity:0.9; }
+input { width:100%; font-size:20px; padding:10px; margin-top:10px; text-align:right; }
+.change { font-size:20px; margin-top:10px; font-weight:bold; }
+.btn-red { background:#dc3545; }
+</style>
+</head>
+<body>
+<div class="container">
+<h2>Checkout</h2>
+<div id="receipt"></div>
+<div class="total">TOTAL: ₱<span id="totalAmount">0.00</span></div>
+<label>Enter Customer Payment:</label>
+<input type="text" id="paymentInput" readonly>
+<div class="numpad">
+<button onclick="addNumber('1')">1</button>
+<button onclick="addNumber('2')">2</button>
+<button onclick="addNumber('3')">3</button>
+<button onclick="addNumber('4')">4</button>
+<button onclick="addNumber('5')">5</button>
+<button onclick="addNumber('6')">6</button>
+<button onclick="addNumber('7')">7</button>
+<button onclick="addNumber('8')">8</button>
+<button onclick="addNumber('9')">9</button>
+<button onclick="addNumber('0')">0</button>
+<button onclick="clearPayment()">C</button>
+<button onclick="submitPayment()">OK</button>
+</div>
+<div class="change">Change: ₱<span id="change">0.00</span></div>
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem('currentOrder'));
+let order = data.order;
+let orderType = data.type;
+let total = 0;
+
+const receiptDiv = document.getElementById('receipt');
+const totalSpan = document.getElementById('totalAmount');
+const paymentInput = document.getElementById('paymentInput');
+const changeSpan = document.getElementById('change');
+
+let receiptHTML=`<p>DINE/TAKE: ${orderType}</p><ul>`;
+for(let i in order){
+    let sub = order[i].qty*order[i].price;
+    total+=sub;
+    receiptHTML+=`<li>${order[i].qty} x ${i} = ₱${sub}</li>`;
+}
+receiptHTML+='</ul>';
+receiptDiv.innerHTML=receiptHTML;
+totalSpan.textContent=total.toFixed(2);
+
+function addNumber(n){
+    paymentInput.value+=n;
+}
+
+function clearPayment(){
+    paymentInput.value='';
+    changeSpan.textContent='0.00';
+}
+
+function submitPayment(){
+    let pay=parseFloat(paymentInput.value);
+    if(isNaN(pay)){ alert('Enter payment'); return; }
+    if(pay<total){ alert('Payment must be equal or greater than total'); return; }
+    let change=pay-total;
+    changeSpan.textContent=change.toFixed(2);
+    alert('Payment accepted!');
+    // clear localStorage
+    localStorage.removeItem('currentOrder');
+}
+</script>
+</body>
+</html>
